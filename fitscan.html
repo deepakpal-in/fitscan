@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FitScan</title>
+<style>
+:root{
+  --ink:#14161a; --panel:#1c1f25; --panel2:#242830; --line:#303540;
+  --text:#ecebe6; --mute:#9aa1ad;
+  --tape:#f2c230; --ok:#4cc38a; --bad:#ee6a4d; --blue:#6aa9ff;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--ink);color:var(--text);font:15px/1.5 var(--sans);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:env(safe-area-inset-top,0px) 32px;min-height:100svh}
+.wrap{max-width:560px;margin:0 auto}
+header.top{padding-top:14px}
+.brand{display:flex;align-items:baseline;gap:10px;font-weight:700;letter-spacing:.02em}
+.brand small{font:500 11px var(--mono);color:var(--mute);text-transform:uppercase;letter-spacing:.12em}
+.tape{height:14px;margin-top:10px;border-bottom:1px solid var(--tape);
+  background:
+    linear-gradient(90deg,var(--tape) 0 2px,transparent 2px) 0 0/40px 14px repeat-x,
+    linear-gradient(90deg,var(--tape) 0 1px,transparent 1px) 0 0/8px 7px repeat-x}
+h1{font-size:24px;line-height:1.2;margin:22px 0 8px;text-wrap:balance}
+h2{font-size:15px;margin:22px 0 8px;text-transform:uppercase;letter-spacing:.1em;color:var(--mute);font-weight:600}
+p{margin:0 0 10px}
+.lede{color:var(--mute)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.form{display:grid;gap:8px;margin:14px 0}
+label{font-size:13px;color:var(--mute)}
+.row{display:flex;gap:8px}
+input[type=number],input[type=text],select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:inherit;min-width:0}
+input[type=number]{flex:1}
+select{width:100%}
+.row select{width:auto}
+.check{display:flex;gap:10px;align-items:flex-start;color:var(--text);font-size:14px}
+.check input{margin-top:4px;accent-color:var(--tape)}
+.tips{padding-left:18px;margin:0 0 14px;color:var(--mute);font-size:14px}
+.tips li{margin-bottom:4px}
+.btn{font:inherit;font-weight:600;border-radius:10px;padding:12px 16px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;min-height:44px}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--tape);outline-offset:2px}
+.btn.primary{background:var(--tape);color:#1a1500;border-color:var(--tape)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.block{width:100%;margin-top:12px}
+.err{color:var(--bad);min-height:1.4em;font-size:14px}
+.fine{color:var(--mute);font-size:12px}
+[hidden]{display:none!important}
+
+.steps{display:flex;gap:6px;margin:14px 0 10px}
+.steps span{flex:1;text-align:center;font:600 12px var(--mono);padding:7px 4px;border-radius:8px;border:1px solid var(--line);color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.steps span.on{border-color:var(--tape);color:var(--tape)}
+.steps span.done{border-color:var(--ok);color:var(--ok)}
+.stage{position:relative;margin:0 auto;aspect-ratio:var(--ar,.5625);width:min(100%,calc(64svh * var(--ar,.5625)));background:#000;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.mirror{transform:scaleX(-1)}
+.badge{position:absolute;left:8px;top:8px;font:600 12px var(--mono);padding:5px 9px;border-radius:999px;background:rgba(0,0,0,.65);color:var(--text);text-transform:uppercase;letter-spacing:.06em}
+.badge.ok{color:var(--ok)} .badge.warn{color:var(--tape)} .badge.go{background:var(--ok);color:#06210f}
+.count{position:absolute;inset:0;display:grid;place-items:center;font:700 min(40vw,220px)/1 var(--mono);color:var(--tape);text-shadow:0 2px 24px rgba(0,0,0,.7);pointer-events:none}
+.msg{font-size:18px;font-weight:600;margin:14px 0 6px;min-height:1.5em;text-wrap:balance}
+.hint{color:var(--mute);font-size:14px;margin:0 0 10px}
+.checks{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.chip{font:12px var(--mono);padding:4px 8px;border-radius:999px;border:1px solid var(--line);color:var(--mute)}
+.chip.ok{color:var(--ok);border-color:rgba(76,195,138,.5)}
+.ctrl{display:flex;gap:8px;flex-wrap:wrap}
+.ctrl .btn{flex:1 1 auto}
+
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;min-width:430px;font-size:14px}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
+tr:last-child td{border-bottom:0}
+td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dim{color:var(--mute)}
+td small{display:block;font-size:11px;color:var(--mute)}
+td small.length{color:var(--ok)} td small.circumference{color:var(--tape)}
+input.tape{width:64px;padding:6px 8px;font:13px var(--mono);background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px}
+.seg{display:flex;gap:6px;margin:8px 0}
+.seg label{flex:1;text-align:center;border:1px solid var(--line);border-radius:8px;padding:8px 4px;cursor:pointer;color:var(--text);font-size:14px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg input:checked+span{color:var(--tape)}
+.seg label:has(input:checked){border-color:var(--tape)}
+.seg label:has(input:focus-visible){outline:2px solid var(--tape)}
+.sizes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.size{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.size b{display:block;font:700 30px/1.1 var(--mono);color:var(--tape)}
+.size span{font-size:12px;color:var(--mute)}
+.thumbs{display:flex;gap:10px;flex-wrap:wrap}
+.thumbs figure{margin:0;flex:1 1 90px;max-width:160px;text-align:center;font:11px var(--mono);color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.thumbs canvas{width:100%;height:auto;max-height:220px;object-fit:contain;background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-bottom:4px}
+.note{background:var(--panel);border-left:3px solid var(--tape);padding:10px 12px;border-radius:0 8px 8px 0;font-size:13px;color:var(--mute);margin:12px 0}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--bad);color:#fff;padding:10px 14px;border-radius:10px;max-width:90%;font-size:14px;z-index:10}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div class="brand">FitScan <small>prototype</small></div>
+  <div class="tape" aria-hidden="true"></div>
+</header>
+
+<section id="setup">
+  <h1>Measure up with three guided poses</h1>
+  <p class="lede">Your camera finds your pose and silhouette, then estimates body measurements and a size. Everything runs in this browser tab.</p>
+  <div class="card form">
+    <label for="height">Your height</label>
+    <div class="row">
+      <input id="height" type="number" inputmode="decimal" value="170" min="50" max="250" step="0.5">
+      <select id="unit" aria-label="Height unit"><option value="cm">cm</option><option value="in">in</option></select>
+    </div>
+    <label for="facing">Camera</label>
+    <select id="facing">
+      <option value="user">Front camera (you can see the screen)</option>
+      <option value="environment">Rear camera (better quality)</option>
+    </select>
+    <label class="check"><input id="voice" type="checkbox" checked> Voice prompts</label>
+  </div>
+  <ul class="tips">
+    <li>Wear fitted clothes. Loose layers change the silhouette.</li>
+    <li>Plain background, even light, no one else in frame.</li>
+    <li>Prop the phone upright and stand back until your whole body fits the outline.</li>
+  </ul>
+  <label class="check"><input id="consent" type="checkbox"> I allow camera access. Video is processed on this device and this page does not upload it.</label>
+  <button id="start" class="btn primary block" disabled>Start scan</button>
+  <p id="err" class="err" role="alert"></p>
+  <p id="httpsnote" class="fine" hidden>Camera access needs HTTPS or localhost. Serve this file from a secure address.</p>
+  <p class="fine">Estimates for size recommendation, not tailoring.</p>
+</section>
+
+<section id="capture" hidden>
+  <div class="steps" id="steps"></div>
+  <div class="stage" id="stage">
+    <video id="video" playsinline muted></video>
+    <canvas id="overlay"></canvas>
+    <div class="badge warn" id="badge">Loading</div>
+    <div class="count" id="count" aria-live="assertive"></div>
+  </div>
+  <div id="live">
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <p class="hint" id="hint"></p>
+    <div class="checks" id="checks"></div>
+  </div>
+  <div id="review" class="card" hidden>
+    <p id="review-text"></p>
+    <div class="ctrl" id="review-actions"></div>
+  </div>
+  <div class="ctrl" style="margin-top:12px">
+    <button class="btn" id="flip">Flip camera</button>
+    <button class="btn" id="cancel">Cancel</button>
+  </div>
+</section>
+
+<section id="results" hidden>
+  <h1>Your estimate</h1>
+  <div id="res"></div>
+</section>
+</div>
+
+<script type="module">
+// <pure>
+const TUNING = {
+  threshold: 0.5, minRowPixels: 3, runGap: 2,
+  chestFrac: 0.36, waistWin: [0.50, 0.85], hipWin: [-0.05, 0.25],
+  chestClip: 0.92,                 // cap chest width at this x shoulder-joint distance (guards against arms merging)
+  stableMove: 0.010, holdMs: 1200, countdownMs: 3000, captureFrames: 8, retakeSpread: 0.05,
+  uncertainty: { length: 0.015, circ: 0.04 }   // PLACEHOLDERS until calibrated against tape measurements
+};
+const SIZE_CHART = {   // ILLUSTRATIVE body-measure chart in cm. Replace with the brand's chart.
+  tops:    { label: 'Tops',    key: 'chest', sizes: [['XS',82,89],['S',90,97],['M',98,105],['L',106,113],['XL',114,121],['XXL',122,129]] },
+  bottoms: { label: 'Bottoms', key: 'waist', sizes: [['XS',68,75],['S',76,83],['M',84,91],['L',92,99],['XL',100,107],['XXL',108,115]] }
+};
+const EASE = { slim: 0, regular: 4, relaxed: 8 };   // cm added to the body measure per fit preference (adjustable assumption)
+
+const median = a => { const s=[...a].sort((x,y)=>x-y), n=s.length; return n ? (n%2 ? s[(n-1)/2] : (s[n/2-1]+s[n/2])/2) : NaN; };
+const mean = a => a.reduce((s,v)=>s+v,0)/a.length;
+const clamp = (v,a,b) => Math.min(b, Math.max(a, v));
+
+function binarize(f32, thr){ const o=new Uint8Array(f32.length); for(let i=0;i<f32.length;i++) o[i]=f32[i]>=thr?1:0; return o; }
+
+function makeBody(bin, w, h){
+  const counts=new Int32Array(h);
+  for(let y=0;y<h;y++){ let c=0; const o=y*w; for(let x=0;x<w;x++) c+=bin[o+x]; counts[y]=c; }
+  let top=0; while(top<h && counts[top]<TUNING.minRowPixels) top++;
+  let bottom=h-1; while(bottom>=0 && counts[bottom]<TUNING.minRowPixels) bottom--;
+  return { bin, w, h, counts, top, bottom };
+}
+function runsAt(B, y, gap=TUNING.runGap){
+  const { bin, w } = B, o=y*w, runs=[]; let s=-1, last=-1;
+  for(let x=0;x<w;x++){
+    if(bin[o+x]){
+      if(s<0) s=x;
+      else if(x-last>gap+1){ runs.push([s,last+1]); s=x; }
+      last=x;
+    }
+  }
+  if(s>=0) runs.push([s,last+1]);
+  return runs;
+}
+function widthAt(B, y, cx){
+  const r=runsAt(B,y); if(!r.length) return 0;
+  let best=r[0], bd=Infinity;
+  for(const run of r){
+    const d=(cx>=run[0]&&cx<run[1])?0:Math.min(Math.abs(cx-run[0]),Math.abs(cx-run[1]));
+    if(d<bd){ bd=d; best=run; }
+  }
+  return best[1]-best[0];
+}
+function widthSm(B, y, cx, k=2){
+  const v=[]; for(let r=y-k;r<=y+k;r++){ if(r<0||r>=B.h) continue; v.push(widthAt(B,r,cx)); }
+  return median(v);
+}
+function extremeRow(B, y0, y1, cx, mode){
+  let best=null;
+  for(let y=Math.round(y0); y<=Math.round(y1); y++){
+    if(y<0||y>=B.h) continue;
+    const w=widthSm(B,y,cx); if(w<=0) continue;
+    if(best===null || (mode==='min' ? w<best.w : w>best.w)) best={y,w};
+  }
+  return best;
+}
+function findCrotch(B, cx, half, yStart, yEnd){
+  const cr = y => runsAt(B,y).filter(r => r[1]>cx-half && r[0]<cx+half).length;
+  for(let y=Math.round(yStart); y<Math.round(yEnd)-4; y++){
+    if(cr(y)>=2 && cr(y+2)>=2 && cr(y+4)>=2) return y;
+  }
+  return null;
+}
+function landmarkPx(L, B){ return i => ({ x:L[i].x*B.w, y:L[i].y*B.h }); }
+const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+
+// Front or back view: widths at chest/waist/hip, plus lengths.
+function extractFront(L, M, a){
+  const B=makeBody(M.bin,M.w,M.h);
+  if(B.bottom-B.top<50) return null;
+  const px=landmarkPx(L,B);
+  const LS=px(11), RS=px(12), LH=px(23), RH=px(24);
+  const scale=a.heightCm/(B.bottom-B.top+1);
+  const sy=(LS.y+RS.y)/2, hy=(LH.y+RH.y)/2, T=hy-sy;
+  if(T<=0) return null;
+  const cx=((LS.x+RS.x)/2+(LH.x+RH.x)/2)/2;
+  const shoulderPx=dist(LS,RS);
+  const chestRow=Math.round(sy+TUNING.chestFrac*T);
+  let chestW=widthSm(B,chestRow,cx), clipped=false;
+  const clip=TUNING.chestClip*shoulderPx;
+  if(chestW>clip){ chestW=clip; clipped=true; }
+  const ankleY=(L[27].y+L[28].y)/2*B.h;
+  const crotch=findCrotch(B,cx,0.6*dist(LH,RH)/2,hy+0.05*T,ankleY);
+  const waist=extremeRow(B,sy+TUNING.waistWin[0]*T,sy+TUNING.waistWin[1]*T,cx,'min');
+  const hipEnd=crotch!==null ? Math.min(hy+TUNING.hipWin[1]*T, crotch-2) : hy+TUNING.hipWin[1]*T;
+  const hip=extremeRow(B,hy+TUNING.hipWin[0]*T,hipEnd,cx,'max');
+  if(!waist||!hip||chestW<=0) return null;
+  const arm=s=>{ const [sh,el,wr]=s; return dist(px(sh),px(el))+dist(px(el),px(wr)); };
+  const armPx=(arm([11,13,15])+arm([12,14,16]))/2;
+  return {
+    scale,
+    widths:{ chest:chestW*scale, waist:waist.w*scale, hip:hip.w*scale },
+    fracs:{ chest:TUNING.chestFrac, waist:(waist.y-sy)/T, hip:(hip.y-sy)/T },
+    lengths:{ shoulder:shoulderPx*scale, arm:armPx*scale, inseam: crotch!==null ? (B.bottom-crotch)*scale : null },
+    flags:{ chestClipped:clipped },
+    debug:{ rows:{ top:B.top, bottom:B.bottom, chest:chestRow, waist:waist.y, hip:hip.y, crotch }, w:B.w, h:B.h }
+  };
+}
+// Side view: silhouette depth at the same anatomical rows found in the front view.
+function extractSide(L, M, a, fracs){
+  const B=makeBody(M.bin,M.w,M.h);
+  if(B.bottom-B.top<50) return null;
+  const px=landmarkPx(L,B);
+  const LS=px(11), RS=px(12), LH=px(23), RH=px(24);
+  const scale=a.heightCm/(B.bottom-B.top+1);
+  const sy=(LS.y+RS.y)/2, hy=(LH.y+RH.y)/2, T=hy-sy;
+  if(T<=0) return null;
+  const cx=((LS.x+RS.x)/2+(LH.x+RH.x)/2)/2;
+  const row=f=>Math.round(sy+f*T);
+  const depthAt=y=>widthSm(B,y,cx,2)*scale;
+  const rows={ top:B.top, bottom:B.bottom, chest:row(fracs.chest), waist:row(fracs.waist), hip:row(fracs.hip), crotch:null };
+  const d={ chest:depthAt(rows.chest), waist:depthAt(rows.waist), hip:depthAt(rows.hip) };
+  if(!(d.chest>0&&d.waist>0&&d.hip>0)) return null;
+  return { scale, depths:d, debug:{ rows, w:B.w, h:B.h } };
+}
+function aggregate(frames){
+  const first=frames[0];
+  if(typeof first==='number'||first===null){ const v=frames.filter(Number.isFinite); return v.length?median(v):null; }
+  if(typeof first==='boolean') return frames.some(Boolean);
+  if(Array.isArray(first)||typeof first!=='object') return first;
+  const out={}; for(const k of Object.keys(first)) out[k]=aggregate(frames.map(f=>f[k])); return out;
+}
+function captureSpread(frames, id){
+  const get=f=>id==='side'?f.depths:f.widths;
+  return median(['chest','waist','hip'].map(k=>{
+    const v=frames.map(f=>get(f)[k]).filter(Number.isFinite);
+    if(v.length<2) return 0;
+    return (Math.max(...v)-Math.min(...v))/median(v);
+  }));
+}
+function ellipseCirc(W, D){ const a=W/2, b=D/2; return Math.PI*(3*(a+b)-Math.sqrt((3*a+b)*(a+3*b))); }
+
+function computeMeasurements(P, heightCm){
+  const F=P.front, S=P.side, K=P.back;
+  if(!F||!S) return null;
+  const u=TUNING.uncertainty, rows=[];
+  const row=(key,label,cm,rel,tier)=>({ key,label,cm,lo:cm*(1-rel),hi:cm*(1+rel),tier });
+  for(const [key,label] of [['chest','Chest'],['waist','Waist'],['hip','Hip']]){
+    const fw=F.agg.widths[key], bw=K?K.agg.widths[key]:NaN;
+    const W=Number.isFinite(bw)?(fw+bw)/2:fw, D=S.agg.depths[key];
+    const C=ellipseCirc(W,D);
+    const disagree=Number.isFinite(bw)?Math.abs(fw-bw)/W/2:0;
+    const rel=Math.sqrt(u.circ**2+(F.spread/2)**2+(S.spread/2)**2+disagree**2);
+    rows.push({ ...row(key,label,C,rel,'circumference'), width:W, depth:D });
+  }
+  const L=f=>{ const v=[f(F.agg),K?f(K.agg):NaN].filter(Number.isFinite); return v.length?mean(v):NaN; };
+  rows.push(row('shoulder','Shoulder width',L(a=>a.lengths.shoulder),u.length,'length'));
+  rows.push(row('arm','Arm length',L(a=>a.lengths.arm),u.length,'length'));
+  rows.push(row('inseam','Inseam',L(a=>a.lengths.inseam),u.length,'length'));
+  return { heightCm, rows, flags:{ chestClipped:F.agg.flags.chestClipped || (K?K.agg.flags.chestClipped:false) } };
+}
+function sizeFor(chart, x){
+  const s=chart.sizes;
+  if(x<s[0][1]) return 'Below '+s[0][0];
+  let pick=s[0][0];
+  for(const r of s){ if(x>=r[1]) pick=r[0]; }
+  if(x>s[s.length-1][2]+1) return 'Above '+s[s.length-1][0];
+  return pick;
+}
+function recommendSize(chart, row, fit){
+  const e=EASE[fit]??0;
+  const mid=sizeFor(chart,row.cm+e), lo=sizeFor(chart,row.lo+e), hi=sizeFor(chart,row.hi+e);
+  return { size:mid, between: lo!==hi ? `${lo} to ${hi}` : null };
+}
+
+function evaluatePose(id, L, W, H){
+  const side=id==='side';
+  const vis=i=>L[i]&&(L[i].visibility??1)>0.5;
+  const P=i=>({x:L[i].x*W,y:L[i].y*H});
+  const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const checks=[];
+  const add=(key,label,ok,msg)=>checks.push({ key,label,ok:!!ok,msg:ok?'':(msg||'') });
+  const need=[11,12,13,14,15,16,23,24,25,26,27,28,29,30,31,32];
+  const visible=side ? ([11,23,25,27,29].every(vis)||[12,24,26,28,30].every(vis)) : need.every(vis);
+  add('body','Full body',visible,'Step back so your whole body is in view');
+  let m=null;
+  if(visible){
+    const ys=[27,28,29,30,31,32].filter(vis).map(i=>L[i].y);
+    const bottom=Math.max(...ys), top=bottom-(bottom-L[0].y)/0.93;
+    m={ top, bottom, frac:bottom-top };
+  }
+  const okFrame=!!m && m.frac>=0.72 && m.frac<=0.93 && m.top>=0.015 && m.bottom<=0.985;
+  add('frame','Distance',okFrame, !m?'' : m.frac<0.72?'Step a little closer' : m.frac>0.93?'Step back a little' : 'Keep your head and feet inside the frame');
+  if(!side){
+    let ok=false, msg='';
+    if(visible){
+      const ang=(s,h,w)=>{ const a=P(h), b=P(s), c=P(w); const v1={x:a.x-b.x,y:a.y-b.y}, v2={x:c.x-b.x,y:c.y-b.y};
+        const cs=(v1.x*v2.x+v1.y*v2.y)/(Math.hypot(v1.x,v1.y)*Math.hypot(v2.x,v2.y)||1);
+        return Math.acos(clamp(cs,-1,1))*180/Math.PI; };
+      const a1=ang(11,23,15), a2=ang(12,24,16), mn=Math.min(a1,a2), mx=Math.max(a1,a2);
+      ok=mn>=25&&mx<=55; msg=mn<25?'Move your arms a little away from your body':'Lower your arms a bit';
+    }
+    add('arms','Arms',ok,msg);
+    ok=false; msg='';
+    if(visible){ const r=d(P(27),P(28))/d(P(11),P(12)); ok=r>=0.6&&r<=1.8; msg=r<0.6?'Step your feet apart, about shoulder width':'Bring your feet a little closer'; }
+    add('feet','Feet',ok,msg);
+  }
+  {
+    let ok=false, msg='';
+    if(visible){
+      const ms={x:(P(11).x+P(12).x)/2,y:(P(11).y+P(12).y)/2}, mh={x:(P(23).x+P(24).x)/2,y:(P(23).y+P(24).y)/2};
+      const ratio=Math.abs(P(11).x-P(12).x)/(d(ms,mh)||1);
+      if(side){ ok=ratio<0.35; msg='Turn fully sideways'; }
+      else { ok=ratio>0.55; msg=id==='back'?'Turn your back to the camera':'Face the camera'; }
+    }
+    add('facing','Facing',ok,msg);
+  }
+  {
+    const hipMidX=visible?(L[23].x+L[24].x)/2:0.5;
+    const centred=Math.abs(hipMidX-0.5)<0.15;
+    let lean=0;
+    if(visible&&!side) lean=Math.abs(L[0].x-(L[27].x+L[28].x)/2)*W/(((m?m.bottom-m.top:1)*H)||1);
+    add('centre','Centred',visible&&centred,'Move to the centre of the frame');
+    if(!side) add('upright','Upright',visible&&lean<0.06,'Stand tall and look straight ahead');
+  }
+  const failing=checks.find(c=>!c.ok&&c.msg);
+  return { ok:checks.every(c=>c.ok), checks, msg:failing?failing.msg:'' };
+}
+function isStable(hist, W, H, maxMove=TUNING.stableMove){
+  if(hist.length<6) return false;
+  if(hist[hist.length-1].t-hist[0].t<500) return false;
+  const n=hist[0].pts.length;
+  for(let i=0;i<n;i++){
+    let mx=0,my=0; for(const h of hist){ mx+=h.pts[i].x; my+=h.pts[i].y; } mx/=hist.length; my/=hist.length;
+    for(const h of hist){ if(Math.hypot((h.pts[i].x-mx)*W,(h.pts[i].y-my)*H)/H>maxMove) return false; }
+  }
+  return true;
+}
+// </pure>
+
+/* ------------------------------ app ------------------------------ */
+const $=s=>document.querySelector(s);
+const POSES={
+  front:{ label:'Front', title:'Front A-pose', say:'Face the camera. Arms out a little from your sides, feet shoulder width apart.',
+          hint:'Face the camera. Arms about 30 to 45 degrees out from your sides, feet shoulder-width apart, look straight ahead.' },
+  side: { label:'Side', title:'Side pose', say:'Turn so your side faces the camera. Arms relaxed at your sides.',
+          hint:'Turn 90 degrees so your side faces the camera. Arms relaxed at your sides (crossed arms inflate chest depth). Stand tall.' },
+  back: { label:'Back (optional)', title:'Back A-pose', say:'Turn your back to the camera. Same pose as the front.',
+          hint:'Turn your back to the camera. Same pose as the front. This view is optional and averages out noise.' }
+};
+const ORDER=['front','side','back'];
+const KEY=[11,12,23,24,27,28];
+const BONES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[29,31],[28,30],[30,32]];
+const MODEL_URL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
+
+const state={ heightCm:170, unit:'cm', facing:'user', voice:true, fit:'regular', poses:{}, current:'front', tape:{} };
+let landmarker=null, mpVersion='', stream=null, raf=0, lastVT=-1, vw=0, vh=0;
+let phase='idle', holdStart=0, badStart=0, cdStart=0, hist=[], frames=[], lastMask=null, lastSig='';
+const video=$('#video'), canvas=$('#overlay'), ctx=canvas.getContext('2d');
+
+function show(name){ for(const id of ['setup','capture','results']) $('#'+id).hidden=id!==name; window.scrollTo(0,0); }
+function toast(t){ const d=document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(),5000); }
+const fmt=cm=>Number.isFinite(cm)?(state.unit==='in'?(cm/2.54):cm).toFixed(1):'—';
+let lastSpoken='', lastSpokenAt=0;
+function say(msg, force){
+  if(!state.voice||!('speechSynthesis' in window)||!msg) return;
+  const now=performance.now();
+  if(!force && ((msg===lastSpoken&&now-lastSpokenAt<8000)||now-lastSpokenAt<2500)) return;
+  lastSpoken=msg; lastSpokenAt=now;
+  try{ speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(msg)); }catch(e){}
+}
+
+/* ---- setup ---- */
+if(location.protocol!=='https:' && !['localhost','127.0.0.1','[::1]'].includes(location.hostname)) $('#httpsnote').hidden=false;
+$('#consent').addEventListener('change',e=>{ $('#start').disabled=!e.target.checked; });
+$('#unit').addEventListener('change',e=>{
+  const v=parseFloat($('#height').value); if(!Number.isFinite(v)) return;
+  const to=e.target.value; $('#height').value = to==='in' ? (v/2.54).toFixed(1) : (v*2.54).toFixed(1);
+});
+$('#start').addEventListener('click',begin);
+$('#cancel').addEventListener('click',()=>{ stopCamera(); phase='idle'; show('setup'); });
+$('#flip').addEventListener('click',async()=>{
+  state.facing=state.facing==='user'?'environment':'user'; $('#facing').value=state.facing;
+  stopCamera(); try{ await startCamera(); }catch(e){ toast('Could not switch camera: '+e.message); }
+});
+
+async function begin(){
+  $('#err').textContent='';
+  const raw=parseFloat($('#height').value), unit=$('#unit').value;
+  const cm=unit==='in'?raw*2.54:raw;
+  if(!Number.isFinite(cm)||cm<120||cm>230){ $('#err').textContent='Enter a height between 120 and 230 cm (47 to 90 in).'; return; }
+  Object.assign(state,{ heightCm:cm, unit, facing:$('#facing').value, voice:$('#voice').checked, poses:{}, tape:{} });
+  show('capture'); setBadge('Loading','warn'); $('#msg').textContent='Starting camera and pose model…'; $('#hint').textContent=''; $('#checks').innerHTML='';
+  $('#review').hidden=true; $('#live').hidden=false;
+  try{
+    await Promise.all([startCamera(), landmarker?Promise.resolve():loadModel()]);
+  }catch(e){
+    console.error(e); stopCamera(); show('setup');
+    $('#err').textContent=(e&&e.name==='NotAllowedError')?'Camera permission was denied. Allow it in your browser settings and try again.':'Could not start: '+(e&&e.message||e);
+    return;
+  }
+  enterPose('front'); cancelAnimationFrame(raf); loop();
+}
+async function loadModel(){
+  let mod=null;
+  for(const v of ['0.10.14','0.10.0']){
+    try{ mod=await import(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${v}`); mpVersion=v; break; }catch(e){ console.warn('tasks-vision',v,e); }
+  }
+  if(!mod) throw new Error('Could not load the MediaPipe library from the CDN. Check your connection.');
+  const fileset=await mod.FilesetResolver.forVisionTasks(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${mpVersion}/wasm`);
+  const opts=delegate=>({ baseOptions:{ modelAssetPath:MODEL_URL, delegate }, runningMode:'VIDEO', numPoses:1,
+    outputSegmentationMasks:false, minPoseDetectionConfidence:0.5, minPosePresenceConfidence:0.5, minTrackingConfidence:0.5 });
+  try{ landmarker=await mod.PoseLandmarker.createFromOptions(fileset,opts('GPU')); }
+  catch(e){ console.warn('GPU delegate failed, using CPU',e); landmarker=await mod.PoseLandmarker.createFromOptions(fileset,opts('CPU')); }
+}
+async function startCamera(){
+  stream=await navigator.mediaDevices.getUserMedia({ video:{ facingMode:state.facing, width:{ideal:720}, height:{ideal:1280} }, audio:false });
+  video.srcObject=stream; await video.play();
+  if(!video.videoWidth) await new Promise(r=>video.addEventListener('loadedmetadata',r,{once:true}));
+  vw=video.videoWidth; vh=video.videoHeight; canvas.width=vw; canvas.height=vh;
+  $('#stage').style.setProperty('--ar',(vw/vh).toFixed(4));
+  const mirror=state.facing==='user'; video.classList.toggle('mirror',mirror); canvas.classList.toggle('mirror',mirror);
+}
+function stopCamera(){ cancelAnimationFrame(raf); if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; } video.srcObject=null; }
+function setMask(on){ if(landmarker) Promise.resolve(landmarker.setOptions({ outputSegmentationMasks:on })).catch(()=>{}); }
+function setBadge(t,cls){ const b=$('#badge'); b.textContent=t; b.className='badge '+cls; }
+
+/* ---- capture flow ---- */
+function renderSteps(){
+  $('#steps').innerHTML=ORDER.map(id=>`<span class="${state.poses[id]?'done':id===state.current?'on':''}">${POSES[id].label}</span>`).join('');
+}
+function enterPose(id){
+  state.current=id; phase='search'; holdStart=0; badStart=0; hist=[]; frames=[]; lastSig='';
+  $('#count').textContent=''; $('#review').hidden=true; $('#live').hidden=false;
+  $('#hint').textContent=POSES[id].hint; $('#msg').textContent='Looking for you…'; $('#checks').innerHTML='';
+  setMask(false); renderSteps(); setBadge('Searching','warn'); say(POSES[id].say,true);
+  if(!stream) startCamera().then(()=>{ cancelAnimationFrame(raf); loop(); }).catch(e=>toast('Camera error: '+e.message));
+}
+function loop(){
+  raf=requestAnimationFrame(loop);
+  if(!landmarker||!stream||video.readyState<2||phase==='review'||phase==='idle') return;
+  if(video.currentTime===lastVT) return; lastVT=video.currentTime;
+  try{ landmarker.detectForVideo(video,performance.now(),onResult); }catch(e){ console.error(e); }
+}
+function onResult(res){
+  const L=res.landmarks&&res.landmarks[0], id=state.current, now=performance.now();
+  ctx.clearRect(0,0,vw,vh);
+  if(!L){ drawGhost(id,false); setBadge('No person','warn'); renderChecks(null,false); hist=[]; holdStart=0; return; }
+  const ev=evaluatePose(id,L,vw,vh);
+  hist.push({ t:now, pts:KEY.map(i=>({x:L[i].x,y:L[i].y})) });
+  while(hist.length&&now-hist[0].t>700) hist.shift();
+  const stable=isStable(hist,vw,vh);
+  drawGhost(id,ev.ok); drawSkeleton(L,ev.ok);
+  renderChecks(ev,stable);
+
+  if(phase==='search'){
+    if(ev.ok&&stable){
+      if(!holdStart) holdStart=now;
+      if(now-holdStart>=TUNING.holdMs){ phase='countdown'; cdStart=now; badStart=0; setMask(true); say('Hold still',true); }
+    } else holdStart=0;
+    setBadge(ev.ok?(stable?'Hold it':'Hold still'):'Adjust', ev.ok?'ok':'warn');
+    $('#msg').textContent=ev.ok?(stable?'Hold it right there':'Hold still'):ev.msg;
+    if(!ev.ok) say(ev.msg);
+  } else if(phase==='countdown'){
+    if(!ev.ok){ if(!badStart) badStart=now; if(now-badStart>500){ phase='search'; holdStart=0; $('#count').textContent=''; setMask(false); return; } } else badStart=0;
+    const left=Math.ceil((TUNING.countdownMs-(now-cdStart))/1000);
+    $('#count').textContent=left>0?String(left):'';
+    setBadge('Get ready','go'); $('#msg').textContent='Stay in the pose';
+    if(now-cdStart>=TUNING.countdownMs){ phase='capturing'; frames=[]; $('#count').textContent=''; }
+  } else if(phase==='capturing'){
+    setBadge('Capturing','go'); $('#msg').textContent='Capturing…';
+    const mask=res.segmentationMasks&&res.segmentationMasks[0];
+    if(!mask) return;
+    const bin=binarize(mask.getAsFloat32Array(),TUNING.threshold);
+    const M={ w:mask.width, h:mask.height, bin };
+    let ex=null;
+    try{
+      ex = id==='side' ? extractSide(L,M,{heightCm:state.heightCm},state.poses.front?state.poses.front.agg.fracs:{chest:TUNING.chestFrac,waist:0.65,hip:1.1})
+                       : extractFront(L,M,{heightCm:state.heightCm});
+    }catch(e){ console.error(e); }
+    lastMask=M; frames.push(ex);
+    if(frames.length>=TUNING.captureFrames) finishCapture();
+  }
+}
+function renderChecks(ev,stable){
+  const items=ev?[...ev.checks,{key:'steady',label:'Steady',ok:stable}]:[];
+  const sig=items.map(c=>c.key+(c.ok?1:0)).join('');
+  if(sig===lastSig) return; lastSig=sig;
+  $('#checks').innerHTML=items.map(c=>`<span class="chip ${c.ok?'ok':''}">${c.ok?'✓':'·'} ${c.label}</span>`).join('');
+}
+function finishCapture(){
+  const id=state.current, good=frames.filter(Boolean);
+  setMask(false); $('#count').textContent='';
+  if(good.length<4){ toast('Could not measure that capture. Use a plain background with your whole body visible, then try again.'); enterPose(id); return; }
+  const agg=aggregate(good), spread=captureSpread(good,id);
+  state.poses[id]={ agg, spread, n:good.length, thumb:makeThumb(lastMask,agg.debug.rows) };
+  phase='review'; ctx.clearRect(0,0,vw,vh);
+  if(navigator.vibrate) try{ navigator.vibrate(60); }catch(e){}
+  say(POSES[id].title+' captured',true);
+  renderSteps(); setBadge('Captured','go'); $('#live').hidden=true; $('#review').hidden=false;
+  const steady=spread<=TUNING.retakeSpread;
+  $('#review-text').innerHTML=`<b>${POSES[id].title} captured.</b> Frame-to-frame spread ${(spread*100).toFixed(1)}%. `+
+    (steady?'Looks steady.':'You moved during capture. A retake will improve accuracy.');
+  const act=$('#review-actions'); act.innerHTML='';
+  const btn=(t,fn,primary)=>{ const b=document.createElement('button'); b.className='btn'+(primary?' primary':''); b.textContent=t; b.addEventListener('click',fn); act.appendChild(b); };
+  btn('Retake',()=>enterPose(id));
+  if(id==='front') btn('Next: side pose',()=>enterPose('side'),true);
+  if(id==='side'){ btn('Add back view',()=>enterPose('back')); btn('See results',showResults,true); }
+  if(id==='back') btn('See results',showResults,true);
+}
+function makeThumb(m,rows){
+  const c=document.createElement('canvas'); c.width=m.w; c.height=m.h;
+  const g=c.getContext('2d'), img=g.createImageData(m.w,m.h), d=img.data;
+  for(let i=0;i<m.bin.length;i++){ if(m.bin[i]){ const o=i*4; d[o]=242; d[o+1]=194; d[o+2]=48; d[o+3]=255; } }
+  g.putImageData(img,0,0); g.lineWidth=Math.max(2,m.w/150);
+  for(const [k,col] of [['chest','#4cc38a'],['waist','#ee6a4d'],['hip','#6aa9ff'],['crotch','#ffffff']]){
+    const y=rows[k]; if(y==null) continue; g.strokeStyle=col; g.beginPath(); g.moveTo(0,y); g.lineTo(m.w,y); g.stroke();
+  }
+  return c;
+}
+
+/* ---- overlay drawing ---- */
+function drawGhost(id,ok){
+  const W=vw,H=vh,u=H*0.88,y0=H*0.06,cx=W/2, Y=f=>y0+f*u, X=f=>cx+f*u;
+  const fill=ok?'rgba(76,195,138,.16)':'rgba(255,255,255,.10)', line=ok?'rgba(76,195,138,.95)':'rgba(255,255,255,.75)';
+  ctx.save(); ctx.lineCap='round'; ctx.lineJoin='round'; ctx.fillStyle=fill; ctx.strokeStyle=fill;
+  const seg=(x1,y1,x2,y2,w)=>{ ctx.lineWidth=w; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); };
+  const poly=pts=>{ ctx.beginPath(); pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.closePath(); };
+  let torso, head;
+  if(id==='side'){
+    seg(X(0),Y(.5),X(0),Y(.96),.1*u); seg(X(0),Y(.965),X(.07),Y(.965),.04*u); seg(X(0),Y(.17),X(.01),Y(.45),.045*u);
+    torso=[[X(-.05),Y(.16)],[X(.055),Y(.17)],[X(.06),Y(.34)],[X(.05),Y(.5)],[X(-.055),Y(.5)],[X(-.06),Y(.34)]];
+    head=[X(.01),Y(.055),.05*u,.058*u];
+  } else {
+    const s=Math.sin(35*Math.PI/180), c=Math.cos(35*Math.PI/180);
+    seg(X(-.05),Y(.5),X(-.09),Y(.96),.085*u); seg(X(.05),Y(.5),X(.09),Y(.96),.085*u);
+    for(const sg of [-1,1]) seg(X(sg*.125),Y(.17),X(sg*(.125+.33*s)),Y(.17+.33*c),.05*u);
+    torso=[[X(-.125),Y(.16)],[X(.125),Y(.16)],[X(.095),Y(.36)],[X(.11),Y(.5)],[X(-.11),Y(.5)],[X(-.095),Y(.36)]];
+    head=[X(0),Y(.055),.045*u,.058*u];
+  }
+  poly(torso); ctx.fill(); ctx.beginPath(); ctx.ellipse(head[0],head[1],head[2],head[3],0,0,Math.PI*2); ctx.fill();
+  ctx.setLineDash([10,8]); ctx.lineWidth=3; ctx.strokeStyle=line; poly(torso); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(head[0],head[1],head[2],head[3],0,0,Math.PI*2); ctx.stroke();
+  ctx.restore();
+}
+function drawSkeleton(L,ok){
+  ctx.save(); ctx.strokeStyle=ok?'#4cc38a':'#f2c230'; ctx.fillStyle=ctx.strokeStyle; ctx.lineWidth=Math.max(2,vw/220);
+  for(const [a,b] of BONES){ if((L[a].visibility??1)<0.4||(L[b].visibility??1)<0.4) continue;
+    ctx.beginPath(); ctx.moveTo(L[a].x*vw,L[a].y*vh); ctx.lineTo(L[b].x*vw,L[b].y*vh); ctx.stroke(); }
+  for(const i of KEY){ ctx.beginPath(); ctx.arc(L[i].x*vw,L[i].y*vh,Math.max(3,vw/140),0,Math.PI*2); ctx.fill(); }
+  ctx.restore();
+}
+
+/* ---- results ---- */
+function showResults(){ stopCamera(); phase='idle'; show('results'); renderResults(); }
+function renderResults(){
+  const M=computeMeasurements(state.poses,state.heightCm), el=$('#res');
+  if(!M){ el.innerHTML='<p>The front and side captures are both required.</p>'; return; }
+  const unit=state.unit==='in'?'in':'cm';
+  const trs=M.rows.map(r=>`<tr><td>${r.label}<small class="${r.tier}">${r.tier==='length'?'higher confidence':'lower confidence'}</small></td>
+    <td class="num">${fmt(r.cm)}</td><td class="num dim">${fmt(r.lo)}–${fmt(r.hi)}</td>
+    <td><input class="tape" data-k="${r.key}" inputmode="decimal" placeholder="tape" aria-label="Tape measure ${r.label} in ${unit}"></td>
+    <td class="num dim" data-e="${r.key}">—</td></tr>`).join('');
+  const retakes=ORDER.filter(id=>state.poses[id]).map(id=>`<button class="btn" data-retake="${id}">Retake ${POSES[id].label.replace(' (optional)','').toLowerCase()}</button>`).join('');
+  el.innerHTML=`
+    <p class="lede">Height ${fmt(M.heightCm)} ${unit} (entered). Values in ${unit}.</p>
+    ${M.flags.chestClipped?'<div class="note">Chest width was capped because your arms touched your torso in the silhouette. Retake the front pose with arms further out.</div>':''}
+    <div class="tablewrap"><table><thead><tr><th>Measure</th><th>Estimate</th><th>Range</th><th>Tape</th><th>Error</th></tr></thead><tbody>${trs}</tbody></table></div>
+    <div class="note">Circumferences are estimated from silhouette width and depth as an ellipse, so treat them as lower confidence than lengths. Ranges combine a <b>placeholder</b> uncertainty (4% circumference, 1.5% length) with your capture spread. Enter tape measurements to see the real error, then replace the placeholders.</div>
+    <h2>Size suggestion</h2>
+    <div class="seg" role="radiogroup" aria-label="Fit preference">
+      ${['slim','regular','relaxed'].map(f=>`<label><input type="radio" name="fit" value="${f}" ${state.fit===f?'checked':''}><span>${f[0].toUpperCase()+f.slice(1)} fit</span></label>`).join('')}
+    </div>
+    <div class="sizes" id="sizes"></div>
+    <p class="fine" style="margin-top:8px">Uses an illustrative size chart (see SIZE_CHART in the source). Swap in the brand's chart.</p>
+    <h2>What was measured</h2>
+    <div class="thumbs" id="thumbs"></div>
+    <p class="fine" style="margin-top:8px">Yellow is the detected silhouette. Lines mark chest (green), waist (red), hip (blue) and crotch (white). If a line sits in the wrong place, retake that pose.</p>
+    <div class="ctrl" style="margin-top:16px">${retakes}</div>
+    <div class="ctrl" style="margin-top:8px"><button class="btn" id="copyjson">Copy JSON</button><button class="btn" id="restart">Start over</button></div>`;
+  renderSizes(M);
+  const th=$('#thumbs');
+  for(const id of ORDER){ const p=state.poses[id]; if(!p) continue;
+    const f=document.createElement('figure'); f.appendChild(p.thumb); const cap=document.createElement('figcaption'); cap.textContent=`${POSES[id].label.replace(' (optional)','')} · ±${(p.spread*100).toFixed(1)}%`; f.appendChild(cap); th.appendChild(f); }
+  el.querySelectorAll('input[name=fit]').forEach(i=>i.addEventListener('change',e=>{ state.fit=e.target.value; renderSizes(M); }));
+  el.querySelectorAll('input.tape').forEach(i=>i.addEventListener('input',e=>{
+    const k=e.target.dataset.k, v=parseFloat(e.target.value), row=M.rows.find(r=>r.key===k), cell=el.querySelector(`[data-e="${k}"]`);
+    if(Number.isFinite(v)&&v>0){ const tapeCm=state.unit==='in'?v*2.54:v; state.tape[k]=tapeCm; const err=(row.cm-tapeCm)/tapeCm*100; cell.textContent=(err>0?'+':'')+err.toFixed(1)+'%'; }
+    else { delete state.tape[k]; cell.textContent='—'; }
+  }));
+  el.querySelectorAll('[data-retake]').forEach(b=>b.addEventListener('click',async()=>{
+    show('capture'); $('#review').hidden=true; $('#live').hidden=false;
+    try{ if(!stream) await startCamera(); cancelAnimationFrame(raf); enterPose(b.dataset.retake); loop(); }catch(e){ toast('Camera error: '+e.message); }
+  }));
+  $('#restart').addEventListener('click',()=>{ state.poses={}; show('setup'); });
+  $('#copyjson').addEventListener('click',async()=>{
+    const out={ app:'FitScan prototype', date:new Date().toISOString(), heightCm:state.heightCm, mediapipeTasksVision:mpVersion,
+      measurementsCm:Object.fromEntries(M.rows.map(r=>[r.key,{ estimate:+r.cm.toFixed(2), lo:+r.lo.toFixed(2), hi:+r.hi.toFixed(2), tapeCm:state.tape[r.key]??null }])),
+      captureSpread:Object.fromEntries(Object.entries(state.poses).map(([k,p])=>[k,+p.spread.toFixed(4)])) };
+    const txt=JSON.stringify(out,null,2);
+    try{ await navigator.clipboard.writeText(txt); toast('Copied'); document.querySelector('.toast').style.background='var(--ok)'; }
+    catch(e){ const ta=document.createElement('textarea'); ta.value=txt; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); }catch(_){} ta.remove(); }
+  });
+}
+function renderSizes(M){
+  const html=Object.values(SIZE_CHART).map(ch=>{
+    const row=M.rows.find(r=>r.key===ch.key), rec=recommendSize(ch,row,state.fit);
+    return `<div class="size"><span>${ch.label} · by ${ch.key}</span><b>${rec.size}</b><span>${rec.between?'Range straddles '+rec.between+'. Try both.':'Whole range falls in one size.'}</span></div>`;
+  }).join('');
+  $('#sizes').innerHTML=html;
+}
+</script>
+</body>
+</html>
